@@ -10,7 +10,8 @@ function Invoke-ScheduledTask {
     [Parameter(Mandatory = $false)][Switch]$AsSystem,
     [Parameter(Mandatory = $false)][String]$AsInteractive,
     [Parameter(Mandatory = $false)][String]$AsGMSA,
-    [Parameter(Mandatory = $false)][Switch]$RunElevated
+    [Parameter(Mandatory = $false)][Switch]$RunElevated,
+    [Parameter(Mandatory = $false)][Switch]$HideWindow
 
     )
 
@@ -79,6 +80,14 @@ function Invoke-ScheduledTask {
             Write-Verbose "$(Get-Date): ScheduledJob: Register"
             $ScheduledJob = Register-ScheduledJob  @JobParameters -ScriptBlock $JobScriptBlock -ArgumentList $JobArgumentList -ErrorAction Stop
 
+            $ExecPath = $ScheduledJob.PSExecutionPath
+            $ExecArgs = $ScheduledJob.PSExecutionArgs
+
+            if ($HideWindow) {
+                $ExecPath = "conhost.exe"
+                $ExecArgs = "--headless $($ScheduledJob.PSExecutionPath) $($ScheduledJob.PSExecutionArgs)"
+            }
+
             If ($AsSystem -or $AsInteractive -or $AsUser -or $AsGMSA) {
 
                 # Use ScheduledTask to execute the ScheduledJob to execute with the desired credentials.
@@ -89,7 +98,7 @@ function Invoke-ScheduledTask {
 
                     Write-Verbose "$(Get-Date): ScheduledTask: Register"
                     $TaskParameters = @{ TaskName = $ScheduledJob.Name }
-                    $TaskParameters['Action'] = New-ScheduledTaskAction -Execute $ScheduledJob.PSExecutionPath -Argument $ScheduledJob.PSExecutionArgs
+                    $TaskParameters['Action'] = New-ScheduledTaskAction -Execute $ExecPath -Argument $ExecArgs
                     $TaskParameters['Settings'] = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
                     If ($AsSystem) {
                         $TaskParameters['Principal'] = New-ScheduledTaskPrincipal -UserID "NT AUTHORITY\SYSTEM" -LogonType ServiceAccount -RunLevel Highest
@@ -125,8 +134,8 @@ function Invoke-ScheduledTask {
                     $TaskDefinition = $ScheduleService.NewTask(0) 
                     $TaskDefinition.Principal.RunLevel = $RunElevated.IsPresent
                     $TaskAction = $TaskDefinition.Actions.Create(0)
-                    $TaskAction.Path = $ScheduledJob.PSExecutionPath
-                    $TaskAction.Arguments = $ScheduledJob.PSExecutionArgs
+                    $TaskAction.Path = $ExecPath
+                    $TaskAction.Arguments = $ExecArgs
                     
                     If ($AsUser) {
                         $Username = $AsUser.GetNetworkCredential().UserName

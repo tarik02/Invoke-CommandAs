@@ -40,6 +40,9 @@ Invoke-CommandAs -ScriptBlock { Get-Process } -AsUser $Credential
 # Execute As Interactive session of another user.
 Invoke-CommandAs -ScriptBlock { Get-Process } -AsInteractive 'username'
 
+# Execute without showing a console window.
+Invoke-CommandAs -ScriptBlock { Get-Process } -AsInteractive 'username' -HideWindow
+
 ```
 ### You can execute all the same commands as above against a remote machine.
 ### Use -ComputerName/Credential or -Session to authenticate
